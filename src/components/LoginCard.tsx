@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Eye, Edit, Trash } from "lucide-react";
-import { getUsers, addUser, updateUser, deleteUser } from "../services/userService";
 
 interface UserInfo {
-  _id?: string;  // MongoDB id
+  _id?: string;
   name: string;
   email: string;
   joined: string;
@@ -16,40 +15,48 @@ const LoginCard: React.FC = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
 
-  // Lấy user từ BE khi load trang
+  // Load user từ localStorage
   useEffect(() => {
-    fetchUsers();
+    const stored = localStorage.getItem("users");
+    if (stored) {
+      setUsers(JSON.parse(stored));
+    }
   }, []);
 
-  const fetchUsers = async () => {
-    const res = await getUsers();
-    setUsers(res.data);
-  };
+  // Lưu users vào localStorage mỗi khi thay đổi
+  useEffect(() => {
+    localStorage.setItem("users", JSON.stringify(users));
+  }, [users]);
 
   // Thêm user
-  const handleAdd = async (e: React.FormEvent) => {
+  const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    const newUser = { name, email };
-    await addUser(newUser);
-    fetchUsers();
+    const newUser: UserInfo = {
+      _id: Date.now().toString(), // tạm dùng timestamp làm id
+      name,
+      email,
+      joined: new Date().toLocaleString(),
+    };
+    setUsers([...users, newUser]);
     resetForm();
   };
 
   // Cập nhật user
-  const handleUpdate = async (e: React.FormEvent) => {
+  const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser?._id) return;
-    await updateUser(selectedUser._id, { name, email });
-    fetchUsers();
+    const updated = users.map((u) =>
+      u._id === selectedUser._id ? { ...u, name, email } : u
+    );
+    setUsers(updated);
     resetForm();
   };
 
   // Xóa user
-  const handleDelete = async (id?: string) => {
+  const handleDelete = (id?: string) => {
     if (!id) return;
     if (window.confirm("Bạn có chắc muốn xóa user này?")) {
-      await deleteUser(id);
-      fetchUsers();
+      setUsers(users.filter((u) => u._id !== id));
       resetForm();
     }
   };
@@ -64,7 +71,6 @@ const LoginCard: React.FC = () => {
   return (
     <div className="flex items-center justify-center min-h-screen bg-purple-100">
       <div className="w-[1000px] h-[520px] bg-white rounded-2xl shadow-lg flex overflow-hidden">
-        
         {/* Form bên trái */}
         <div className="w-1/2 p-10 flex flex-col justify-center">
           <h2 className="text-3xl font-bold text-purple-600 mb-6">
@@ -73,7 +79,10 @@ const LoginCard: React.FC = () => {
             {mode === "edit" && "Edit User"}
           </h2>
 
-          <form onSubmit={mode === "edit" ? handleUpdate : handleAdd} className="flex flex-col space-y-4">
+          <form
+            onSubmit={mode === "edit" ? handleUpdate : handleAdd}
+            className="flex flex-col space-y-4"
+          >
             <div>
               <label className="block text-gray-600 text-sm mb-1">Email</label>
               <input
@@ -127,10 +136,14 @@ const LoginCard: React.FC = () => {
 
           <div className="flex-1 overflow-y-auto space-y-3 pr-2">
             {users.map((user) => (
-              <div key={user._id} className="bg-white text-black rounded-md p-3 flex justify-between items-center">
+              <div
+                key={user._id}
+                className="bg-white text-black rounded-md p-3 flex justify-between items-center"
+              >
                 <div>
                   <p className="font-medium">{user.name}</p>
                   <p className="text-sm text-gray-600">{user.email}</p>
+                  <p className="text-xs text-gray-400">{user.joined}</p>
                 </div>
                 <div className="flex space-x-2">
                   <button
@@ -166,7 +179,6 @@ const LoginCard: React.FC = () => {
             ))}
           </div>
         </div>
-
       </div>
     </div>
   );
